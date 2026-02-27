@@ -1,0 +1,112 @@
+# News ticker (auto-scrolling) from sensor.n8n_latest_news_rss markdown.
+# Requires custom:button-card.
+
+type: custom:button-card
+show_icon: false
+show_name: false
+show_state: false
+show_label: true
+tap_action:
+  action: none
+hold_action:
+  action: none
+double_tap_action:
+  action: none
+triggers_update:
+  - sensor.n8n_latest_news_rss
+label: |
+  [[[ 
+    const CONFIG = {
+      separator: '  |  ',
+      min_duration_sec: 45,
+      max_duration_sec: 140,
+      chars_per_sec: 11,
+      fallback_text: 'No news available.',
+    };
+
+    const attrs = states['sensor.n8n_latest_news_rss']?.attributes || {};
+    const md = attrs.markdown || '';
+
+    if (!md || md === 'unknown' || md === 'unavailable') {
+      return `<div class="ticker-wrap"><div class="ticker-track">${CONFIG.fallback_text}</div></div>`;
+    }
+
+    const escapeHtml = (s) =>
+      String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const lines = String(md)
+      .replace(/\r/g, '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => l.replace(/^#+\s*/, '').replace(/^[-*]\s+/, '').replace(/^\d+\.\s+/, ''));
+
+    const joined = lines
+      .join(CONFIG.separator)
+      .replace(/\[(.+?)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
+      .replace(/\s+\|\s+\|/g, ' | ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+
+    const tickerText = joined || CONFIG.fallback_text;
+    let tickerHtml = escapeHtml(tickerText);
+    tickerHtml = tickerHtml.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+    const plainLength = tickerText.length;
+    const durationSec = Math.max(
+      CONFIG.min_duration_sec,
+      Math.min(CONFIG.max_duration_sec, Math.round(plainLength / CONFIG.chars_per_sec)),
+    );
+
+    return `
+      <div class="ticker-wrap">
+        <div class="ticker-track" style="animation-duration:${durationSec}s;">
+          ${tickerHtml}  |  ${tickerHtml}
+        </div>
+      </div>
+    `;
+  ]]]
+styles:
+  card:
+    - padding: 10px 12px
+    - border-radius: 12px
+    - overflow: hidden
+  label:
+    - width: 100%
+    - white-space: normal
+    - text-align: left
+    - padding: 0
+extra_styles: |
+  @keyframes newsTickerScroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  .ticker-wrap {
+    width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .ticker-track {
+    display: inline-block;
+    min-width: 200%;
+    padding-left: 100%;
+    animation: newsTickerScroll 60s linear infinite;
+    font-size: 14px;
+    line-height: 1.4;
+    pointer-events: auto;
+  }
+
+  .ticker-track:hover {
+    animation-play-state: paused;
+  }
+
+  .ticker-wrap:active .ticker-track {
+    animation-play-state: paused;
+  }

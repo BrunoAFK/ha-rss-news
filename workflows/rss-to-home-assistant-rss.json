@@ -1,0 +1,406 @@
+{
+  "name": "RSS to Home Assistant (RSS)",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -80
+      ],
+      "id": "f1f194b4-5706-4ec9-9adb-f8c6f7f29229",
+      "name": "When clicking 'Execute workflow'"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -560,
+        80
+      ],
+      "id": "16aa2f22-ad0e-4d95-a859-eab9b8f74609",
+      "name": "Schedule Trigger (Hourly)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8388876f-0b93-47d5-b5e7-2e95777e3f1d",
+              "name": "max_items",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "c2e95d20-8b1f-4e25-9df8-cf89d5e6f001",
+              "name": "python_script_service",
+              "value": "update_latest_news_rss",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -336,
+        0
+      ],
+      "id": "8e3f4a13-9151-4ea7-b20f-62e98f8a2a9d",
+      "name": "Workflow Config"
+    },
+    {
+      "parameters": {
+        "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -96,
+        -176
+      ],
+      "id": "8ea83d34-9893-45cc-8f10-afb6bc7f3d72",
+      "name": "RSS Read BBC"
+    },
+    {
+      "parameters": {
+        "url": "https://www.theguardian.com/world/rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -96,
+        0
+      ],
+      "id": "e4103074-50ca-4773-84c6-c353e93abb58",
+      "name": "RSS Read Guardian"
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=when:24h+site:cnn.com&hl=en-US&gl=US&ceid=US:en",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -96,
+        176
+      ],
+      "id": "a732185f-5193-4b37-8ab7-ab5357748530",
+      "name": "RSS Read CNN (Google News)"
+    },
+    {
+      "parameters": {
+        "maxItems": "={{ Number($('Workflow Config').first().json.max_items || 5) }}",
+        "keep": "lastItems"
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        128,
+        -176
+      ],
+      "id": "1ecf7232-550f-4b34-8209-fffd2af2cb53",
+      "name": "Limit BBC"
+    },
+    {
+      "parameters": {
+        "maxItems": "={{ Number($('Workflow Config').first().json.max_items || 5) }}",
+        "keep": "lastItems"
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        128,
+        0
+      ],
+      "id": "243bde17-c995-4d43-8e7e-8b8bf9fe3a4d",
+      "name": "Limit Guardian"
+    },
+    {
+      "parameters": {
+        "maxItems": "={{ Number($('Workflow Config').first().json.max_items || 5) }}",
+        "keep": "lastItems"
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        128,
+        176
+      ],
+      "id": "eaf85c59-2ef0-4078-acf9-5fd2d96f9538",
+      "name": "Limit CNN"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        352,
+        0
+      ],
+      "id": "88593f85-bfd1-4d44-9850-be1f07b6e6e0",
+      "name": "Merge All Feeds"
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "pubDate",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        576,
+        0
+      ],
+      "id": "955799fa-7492-4413-bf46-f2b0467031a7",
+      "name": "Sort by Date"
+    },
+    {
+      "parameters": {
+        "maxItems": "={{ Number($('Workflow Config').first().json.max_items || 5) }}",
+        "keep": "firstItems"
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        800,
+        0
+      ],
+      "id": "84696d60-a94e-491f-a91f-b6c7e9332f9b",
+      "name": "Keep Latest (Config)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const normalize = (v) => String(v || '').toLowerCase();\n\nconst detectSource = (j) => {\n  const title = normalize(j.title);\n  const link = normalize(j.link);\n  const feedUrl = normalize(j.feedUrl);\n\n  // 1) Source by feed branch (most stable).\n  if (feedUrl.includes('feeds.bbci.co.uk/news/world/rss.xml')) return 'BBC';\n  if (feedUrl.includes('theguardian.com/world/rss')) return 'The Guardian';\n  if (feedUrl.includes('site:cnn.com')) return 'CNN';\n\n  const blob = `${title} ${link} ${feedUrl}`;\n\n  // 2) Source by article URL/title keywords.\n  if (blob.includes('theguardian.com') || blob.includes(' the guardian ') || /\\bguardian\\b/.test(title)) {\n    return 'The Guardian';\n  }\n\n  if (\n    blob.includes('bbc.com') ||\n    blob.includes('bbc.co.uk') ||\n    /\\bbbc\\b/.test(title) ||\n    title.startsWith('watch: bbc')\n  ) {\n    return 'BBC';\n  }\n\n  if (blob.includes('cnn.com') || /\\bcnn\\b/.test(title) || title.endsWith('- cnn')) {\n    return 'CNN';\n  }\n\n  // 3) Accept explicit source only if not generic.\n  const src = normalize(j.source);\n  if (src && !['news', 'latest news', 'world news', 'breaking news'].includes(src)) {\n    if (src.includes('guardian')) return 'The Guardian';\n    if (src.includes('bbc')) return 'BBC';\n    if (src.includes('cnn')) return 'CNN';\n  }\n\n  return 'News';\n};\n\nconst rows = items.map((item, i) => {\n  const j = item.json;\n  const title = String(j.title || 'Untitled').replace(/\\s+/g, ' ').trim();\n  const link = String(j.link || '').trim();\n  const source = detectSource(j);\n  const rawDate = j.pubDate || j.isoDate || '';\n  const date = rawDate ? new Date(rawDate).toLocaleString('hr-HR') : 'N/A';\n  const linkLine = link ? `[Open article](${link})` : 'N/A';\n\n  return `${i + 1}. **${title}**\\n   - Source: ${source}\\n   - Date: ${date}\\n   - Link: ${linkLine}`;\n});\n\nconst markdown = ['## Latest News', '', rows.join('\\n')].join('\\n');\n\nreturn [{\n  json: {\n    markdown,\n    entries: items.length,\n    updated_at: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "9f50f7d1-d36f-4b6e-8752-98af0f1eeb35",
+      "name": "Build Markdown"
+    },
+    {
+      "parameters": {
+        "resource": "service",
+        "operation": "call",
+        "domain": "python_script",
+        "service": "={{ $('Workflow Config').first().json.python_script_service || 'update_latest_news_rss' }}",
+        "serviceAttributes": {
+          "attributes": [
+            {
+              "name": "markdown",
+              "value": "={{ $json.markdown }}"
+            },
+            {
+              "name": "entries",
+              "value": "={{ $json.entries }}"
+            },
+            {
+              "name": "updated_at",
+              "value": "={{ $json.updated_at }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.homeAssistant",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        0
+      ],
+      "id": "f7a7d71f-11de-40f6-8cd2-a6017f2de694",
+      "name": "Publish to Home Assistant (RSS)"
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger (Hourly)": {
+      "main": [
+        [
+          {
+            "node": "Workflow Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Config": {
+      "main": [
+        [
+          {
+            "node": "RSS Read BBC",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Read Guardian",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Read CNN (Google News)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read BBC": {
+      "main": [
+        [
+          {
+            "node": "Limit BBC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read Guardian": {
+      "main": [
+        [
+          {
+            "node": "Limit Guardian",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read CNN (Google News)": {
+      "main": [
+        [
+          {
+            "node": "Limit CNN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit BBC": {
+      "main": [
+        [
+          {
+            "node": "Merge All Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit Guardian": {
+      "main": [
+        [
+          {
+            "node": "Merge All Feeds",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Limit CNN": {
+      "main": [
+        [
+          {
+            "node": "Merge All Feeds",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge All Feeds": {
+      "main": [
+        [
+          {
+            "node": "Sort by Date",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort by Date": {
+      "main": [
+        [
+          {
+            "node": "Keep Latest (Config)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Latest (Config)": {
+      "main": [
+        [
+          {
+            "node": "Build Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Markdown": {
+      "main": [
+        [
+          {
+            "node": "Publish to Home Assistant (RSS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "394e128fe3c05119a14511605449464dc2fab276c3adeaedc6ad426f751715e3"
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

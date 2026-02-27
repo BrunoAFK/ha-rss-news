@@ -1,0 +1,19 @@
+# Combined stack: metadata + markdown output from RSS sensor.
+
+type: vertical-stack
+cards:
+  - type: markdown
+    title: News Feed Status
+    content: >-
+      {% set entries = state_attr('sensor.n8n_latest_news_rss', 'entries') %}
+      {% set updated_at = state_attr('sensor.n8n_latest_news_rss', 'updated_at') %}
+      **Entries:** {{ entries if entries not in [none, '', 'unknown', 'unavailable'] else 0 }}
+
+      **Updated:** {{ updated_at if updated_at not in [none, '', 'unknown', 'unavailable'] else 'Not available yet' }}
+
+  - type: markdown
+    title: Latest News (RSS)
+    content: >-
+      {{ state_attr('sensor.n8n_latest_news_rss', 'markdown')
+         if state_attr('sensor.n8n_latest_news_rss', 'markdown') not in [none, '', 'unknown', 'unavailable']
+         else 'No news available yet.' }}

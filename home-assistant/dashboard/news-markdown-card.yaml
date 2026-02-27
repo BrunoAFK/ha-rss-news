@@ -1,0 +1,8 @@
+# Markdown card: renders RSS markdown.
+
+type: markdown
+title: Latest News (RSS)
+content: >-
+  {{ state_attr('sensor.n8n_latest_news_rss', 'markdown')
+     if state_attr('sensor.n8n_latest_news_rss', 'markdown') not in [none, '', 'unknown', 'unavailable']
+     else 'No news available yet.' }}
