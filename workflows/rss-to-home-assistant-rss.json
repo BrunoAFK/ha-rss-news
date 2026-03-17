@@ -41,12 +41,6 @@
               "name": "max_items",
               "value": 5,
               "type": "number"
-            },
-            {
-              "id": "c2e95d20-8b1f-4e25-9df8-cf89d5e6f001",
-              "name": "python_script_service",
-              "value": "update_latest_news_rss",
-              "type": "string"
             }
           ]
         },
@@ -195,7 +189,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const normalize = (v) => String(v || '').toLowerCase();\n\nconst detectSource = (j) => {\n  const title = normalize(j.title);\n  const link = normalize(j.link);\n  const feedUrl = normalize(j.feedUrl);\n\n  // 1) Source by feed branch (most stable).\n  if (feedUrl.includes('feeds.bbci.co.uk/news/world/rss.xml')) return 'BBC';\n  if (feedUrl.includes('theguardian.com/world/rss')) return 'The Guardian';\n  if (feedUrl.includes('site:cnn.com')) return 'CNN';\n\n  const blob = `${title} ${link} ${feedUrl}`;\n\n  // 2) Source by article URL/title keywords.\n  if (blob.includes('theguardian.com') || blob.includes(' the guardian ') || /\\bguardian\\b/.test(title)) {\n    return 'The Guardian';\n  }\n\n  if (\n    blob.includes('bbc.com') ||\n    blob.includes('bbc.co.uk') ||\n    /\\bbbc\\b/.test(title) ||\n    title.startsWith('watch: bbc')\n  ) {\n    return 'BBC';\n  }\n\n  if (blob.includes('cnn.com') || /\\bcnn\\b/.test(title) || title.endsWith('- cnn')) {\n    return 'CNN';\n  }\n\n  // 3) Accept explicit source only if not generic.\n  const src = normalize(j.source);\n  if (src && !['news', 'latest news', 'world news', 'breaking news'].includes(src)) {\n    if (src.includes('guardian')) return 'The Guardian';\n    if (src.includes('bbc')) return 'BBC';\n    if (src.includes('cnn')) return 'CNN';\n  }\n\n  return 'News';\n};\n\nconst rows = items.map((item, i) => {\n  const j = item.json;\n  const title = String(j.title || 'Untitled').replace(/\\s+/g, ' ').trim();\n  const link = String(j.link || '').trim();\n  const source = detectSource(j);\n  const rawDate = j.pubDate || j.isoDate || '';\n  const date = rawDate ? new Date(rawDate).toLocaleString('hr-HR') : 'N/A';\n  const linkLine = link ? `[Open article](${link})` : 'N/A';\n\n  return `${i + 1}. **${title}**\\n   - Source: ${source}\\n   - Date: ${date}\\n   - Link: ${linkLine}`;\n});\n\nconst markdown = ['## Latest News', '', rows.join('\\n')].join('\\n');\n\nreturn [{\n  json: {\n    markdown,\n    entries: items.length,\n    updated_at: new Date().toISOString()\n  }\n}];"
+        "jsCode": "const normalize = (v) => String(v || '').toLowerCase();\nconst safeText = (v, max = 180) => String(v || '').replace(/[\\u0000-\\u001f\\u007f]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max);\nconst escapeMarkdown = (v) => safeText(v).replace(/([\\\\`*_[\\]{}()#+\\-.!|>])/g, '\\\\$1');\nconst safeHttpsLink = (v) => {\n  try {\n    const u = new URL(String(v || '').trim());\n    if (u.protocol !== 'https:') return '';\n    return u.toString();\n  } catch {\n    return '';\n  }\n};\n\nconst detectSource = (j) => {\n  const title = normalize(j.title);\n  const link = normalize(j.link);\n  const feedUrl = normalize(j.feedUrl);\n\n  if (feedUrl.includes('feeds.bbci.co.uk/news/world/rss.xml')) return 'BBC';\n  if (feedUrl.includes('theguardian.com/world/rss')) return 'The Guardian';\n  if (feedUrl.includes('site:cnn.com')) return 'CNN';\n\n  const blob = `${title} ${link} ${feedUrl}`;\n  if (blob.includes('theguardian.com') || blob.includes(' the guardian ') || /\\bguardian\\b/.test(title)) return 'The Guardian';\n  if (blob.includes('bbc.com') || blob.includes('bbc.co.uk') || /\\bbbc\\b/.test(title) || title.startsWith('watch: bbc')) return 'BBC';\n  if (blob.includes('cnn.com') || /\\bcnn\\b/.test(title) || title.endsWith('- cnn')) return 'CNN';\n\n  const src = normalize(j.source);\n  if (src && !['news', 'latest news', 'world news', 'breaking news'].includes(src)) {\n    if (src.includes('guardian')) return 'The Guardian';\n    if (src.includes('bbc')) return 'BBC';\n    if (src.includes('cnn')) return 'CNN';\n  }\n  return 'News';\n};\n\nconst rows = items.map((item, i) => {\n  const j = item.json;\n  const title = escapeMarkdown(j.title || 'Untitled');\n  const link = safeHttpsLink(j.link);\n  const source = escapeMarkdown(detectSource(j));\n  const rawDate = j.pubDate || j.isoDate || '';\n  const date = escapeMarkdown(rawDate ? new Date(rawDate).toLocaleString('hr-HR') : 'N/A');\n  const linkLine = link ? `[Open article](${link})` : 'N/A';\n\n  return `${i + 1}. **${title}**\\n   - Source: ${source}\\n   - Date: ${date}\\n   - Link: ${linkLine}`;\n});\n\nconst markdown = ['## Latest News', '', rows.join('\\n')].join('\\n').slice(0, 12000);\n\nreturn [{ json: { markdown, entries: items.length, updated_at: new Date().toISOString() } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -211,7 +205,7 @@
         "resource": "service",
         "operation": "call",
         "domain": "python_script",
-        "service": "={{ $('Workflow Config').first().json.python_script_service || 'update_latest_news_rss' }}",
+        "service": "update_latest_news_rss",
         "serviceAttributes": {
           "attributes": [
             {

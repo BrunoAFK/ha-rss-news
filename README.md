@@ -51,7 +51,8 @@ python_script:
 ## User Config
 Edit only node `Workflow Config`:
 - `max_items` (default `5`)
-- `python_script_service` (default `update_latest_news_rss`)
+
+`python_script` service is intentionally fixed to `update_latest_news_rss` for safer scope.
 
 ## Output Entity
 Python script writes to:
@@ -79,3 +80,8 @@ Ready samples are included in `home-assistant/dashboard/`.
 ## Troubleshooting
 - If every item still shows old formatting or wrong source labels, n8n is likely running an older imported workflow.
 - Re-import `workflows/rss-to-home-assistant-rss.json`, activate it, and disable older RSS variants.
+
+## Security Notes
+- Workflow accepts only `https` links in output markdown.
+- RSS title/source text is escaped before markdown generation.
+- Keep Home Assistant credentials in n8n scoped only to required services.
